@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DevContextManager.App/DevContextManager.App.csproj" />
+    <Project Path="src/DevContextManager.Application/DevContextManager.Application.csproj" />
+    <Project Path="src/DevContextManager.Domain/DevContextManager.Domain.csproj" />
+    <Project Path="src/DevContextManager.Infrastructure/DevContextManager.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DevContextManager.Application.Tests/DevContextManager.Application.Tests.csproj" />
+    <Project Path="tests/DevContextManager.Domain.Tests/DevContextManager.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
