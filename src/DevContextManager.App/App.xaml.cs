@@ -3,6 +3,9 @@ using System.IO;
 using System.Windows;
 
 using DevContextManager.App.ViewModels;
+using DevContextManager.Application.Projects;
+using DevContextManager.Infrastructure;
+using DevContextManager.Infrastructure.Persistence;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,6 +18,7 @@ namespace DevContextManager.App;
 public partial class App : System.Windows.Application
 {
     private readonly IHost _host;
+    private bool _hostStarted;
 
     public App()
     {
@@ -30,7 +34,8 @@ public partial class App : System.Windows.Application
             logDirectory,
             "dev-context-manager-.log");
 
-        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        HostApplicationBuilder builder =
+            Host.CreateApplicationBuilder();
 
         builder.Logging.ClearProviders();
 
@@ -44,6 +49,10 @@ public partial class App : System.Windows.Application
                     rollingInterval: RollingInterval.Day,
                     retainedFileCountLimit: 14));
 
+        builder.Services.AddDevContextInfrastructure();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<ProjectCatalogService>();
+
         builder.Services.AddSingleton<MainWindowViewModel>();
         builder.Services.AddSingleton<MainWindow>();
 
@@ -54,28 +63,58 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
-        await _host.StartAsync();
-
         ILogger<App> logger =
             _host.Services.GetRequiredService<ILogger<App>>();
 
-        LogApplicationStarted(logger);
+        try
+        {
+            await _host.StartAsync();
+            _hostStarted = true;
 
-        MainWindow mainWindow =
-            _host.Services.GetRequiredService<MainWindow>();
+            DatabaseInitializer databaseInitializer =
+                _host.Services.GetRequiredService<
+                    DatabaseInitializer>();
 
-        MainWindow = mainWindow;
-        mainWindow.Show();
+            await databaseInitializer.InitializeAsync();
+
+            LogDatabaseInitialized(logger);
+            LogApplicationStarted(logger);
+
+            MainWindow mainWindow =
+                _host.Services.GetRequiredService<MainWindow>();
+
+            MainWindow = mainWindow;
+            mainWindow.Show();
+        }
+        catch (Exception exception)
+        {
+            LogApplicationStartupFailed(
+                logger,
+                exception);
+
+            MessageBox.Show(
+                "Dev Context Manager could not initialize its " +
+                "local data. Check the application logs for details.",
+                "Dev Context Manager",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+
+            Shutdown(-1);
+        }
     }
 
     protected override async void OnExit(ExitEventArgs e)
     {
-        ILogger<App> logger =
-            _host.Services.GetRequiredService<ILogger<App>>();
+        if (_hostStarted)
+        {
+            ILogger<App> logger =
+                _host.Services.GetRequiredService<ILogger<App>>();
 
-        LogApplicationStopping(logger);
+            LogApplicationStopping(logger);
 
-        await _host.StopAsync();
+            await _host.StopAsync();
+        }
+
         _host.Dispose();
 
         base.OnExit(e);
@@ -91,7 +130,22 @@ public partial class App : System.Windows.Application
     [LoggerMessage(
         EventId = 2,
         Level = LogLevel.Information,
+        Message = "Local database initialized")]
+    private static partial void LogDatabaseInitialized(
+        ILogger<App> logger);
+
+    [LoggerMessage(
+        EventId = 3,
+        Level = LogLevel.Information,
         Message = "Dev Context Manager stopping")]
     private static partial void LogApplicationStopping(
         ILogger<App> logger);
+
+    [LoggerMessage(
+        EventId = 100,
+        Level = LogLevel.Error,
+        Message = "Dev Context Manager failed during startup")]
+    private static partial void LogApplicationStartupFailed(
+        ILogger<App> logger,
+        Exception exception);
 }
