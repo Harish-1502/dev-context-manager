@@ -6,6 +6,7 @@
     <Project Path="src/DevContextManager.Infrastructure/DevContextManager.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DevContextManager.App.Tests/DevContextManager.App.Tests.csproj" />
     <Project Path="tests/DevContextManager.Application.Tests/DevContextManager.Application.Tests.csproj" />
     <Project Path="tests/DevContextManager.Domain.Tests/DevContextManager.Domain.Tests.csproj" />
     <Project Path="tests/DevContextManager.Infrastructure.Tests/DevContextManager.Infrastructure.Tests.csproj" />
