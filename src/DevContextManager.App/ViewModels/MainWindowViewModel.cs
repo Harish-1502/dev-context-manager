@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 using DevContextManager.Application.Projects;
 using DevContextManager.Domain.Projects;
@@ -15,7 +16,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly ILogger<MainWindowViewModel> _logger;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
     private bool _isBusy;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
+    private string _projectName = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
+    private string _projectRootPath = string.Empty;
 
     [ObservableProperty]
     private string _statusMessage = "Ready.";
@@ -87,11 +97,67 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanAddProject))]
+    private async Task AddProjectAsync()
+    {
+        IsBusy = true;
+        StatusMessage = "Adding project...";
+
+        try
+        {
+            ProjectCatalogResult<Project> result =
+                await _projectCatalogService.AddProjectAsync(
+                    ProjectName,
+                    ProjectRootPath);
+
+            if (!result.IsSuccess || result.Value is null)
+            {
+                StatusMessage = result.ErrorMessage ??
+                    "The project could not be added.";
+
+                return;
+            }
+
+            Projects.Add(
+                ProjectListItemViewModel.FromProject(result.Value));
+
+            ProjectName = string.Empty;
+            ProjectRootPath = string.Empty;
+            StatusMessage = "Project added.";
+        }
+        catch (Exception exception)
+        {
+            LogProjectAddFailed(_logger, exception);
+
+            StatusMessage =
+                "The project could not be added. Check the logs.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanAddProject()
+    {
+        return !IsBusy &&
+            !string.IsNullOrWhiteSpace(ProjectName) &&
+            !string.IsNullOrWhiteSpace(ProjectRootPath);
+    }
+
     [LoggerMessage(
         EventId = 200,
         Level = LogLevel.Error,
         Message = "Failed to load the project catalog")]
     private static partial void LogProjectsLoadFailed(
+        ILogger<MainWindowViewModel> logger,
+        Exception exception);
+
+    [LoggerMessage(
+        EventId = 201,
+        Level = LogLevel.Error,
+        Message = "Failed to add a project")]
+    private static partial void LogProjectAddFailed(
         ILogger<MainWindowViewModel> logger,
         Exception exception);
 }

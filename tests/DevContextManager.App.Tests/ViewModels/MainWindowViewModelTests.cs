@@ -1,3 +1,4 @@
+using DevContextManager.App.Tests.TestDoubles;
 using DevContextManager.App.ViewModels;
 using DevContextManager.Application.Projects;
 using DevContextManager.Domain.Projects;
@@ -8,6 +9,23 @@ namespace DevContextManager.App.Tests.ViewModels;
 
 public sealed class MainWindowViewModelTests
 {
+
+    private static MainWindowViewModel CreateViewModel(
+        IProjectRepository repository,
+        IProjectDirectoryService directoryService)
+    {
+        var projectCatalogService = new ProjectCatalogService(
+            repository,
+            directoryService,
+            TimeProvider.System);
+
+        var viewModel = new MainWindowViewModel(
+            projectCatalogService,
+            NullLogger<MainWindowViewModel>.Instance);
+
+        return viewModel;
+    }
+
     [Fact]
     public async Task LoadProjectsAsyncPopulatesProjectList()
     {
@@ -24,17 +42,12 @@ public sealed class MainWindowViewModelTests
             @"C:\Projects\Second",
             createdAt.AddMinutes(5));
 
-        var repository = new ListOnlyProjectRepository(
+        var repository = new InMemoryProjectRepository(
             [firstProject, secondProject]);
 
-        var catalogService = new ProjectCatalogService(
-            repository,
-            new UnusedProjectDirectoryService(),
-            TimeProvider.System);
+        var directoryService = new StubProjectDirectoryService();
 
-        var viewModel = new MainWindowViewModel(
-            catalogService,
-            NullLogger<MainWindowViewModel>.Instance);
+        var viewModel = CreateViewModel(repository, directoryService);
 
         await viewModel.LoadProjectsAsync();
 
@@ -63,75 +76,42 @@ public sealed class MainWindowViewModelTests
         Assert.Equal("Projects loaded.", viewModel.StatusMessage);
     }
 
-    private sealed class ListOnlyProjectRepository
-        : IProjectRepository
+    [Fact]
+    public async Task AddProjectCommandAddsProjectAndClearsInputs()
     {
-        private readonly IReadOnlyList<Project> _projects;
+        const string rootPath = @"C:\Projects\New";
+        const string enteredRootPath = @"   C:\Projects\New   ";
 
-        public ListOnlyProjectRepository(
-            IReadOnlyList<Project> projects)
-        {
-            _projects = projects;
-        }
+        var repository = new InMemoryProjectRepository();
 
-        public Task<IReadOnlyList<Project>> ListAsync(
-            CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
+        var directoryService = new StubProjectDirectoryService([rootPath]);
 
-            return Task.FromResult(_projects);
-        }
+        var viewModel = CreateViewModel(repository, directoryService);
 
-        public Task AddAsync(
-            Project project,
-            CancellationToken cancellationToken = default)
-        {
-            throw new NotSupportedException();
-        }
+        Assert.False(viewModel.AddProjectCommand.CanExecute(null));
 
-        public Task<Project?> GetByIdAsync(
-            Guid projectId,
-            CancellationToken cancellationToken = default)
-        {
-            throw new NotSupportedException();
-        }
+        viewModel.ProjectName = "    New Project    ";
+        viewModel.ProjectRootPath = enteredRootPath;
 
-        public Task UpdateAsync(
-            Project project,
-            CancellationToken cancellationToken = default)
-        {
-            throw new NotSupportedException();
-        }
+        Assert.True(viewModel.AddProjectCommand.CanExecute(null));
 
-        public Task<bool> DeleteAsync(
-            Guid projectId,
-            CancellationToken cancellationToken = default)
-        {
-            throw new NotSupportedException();
-        }
+        await viewModel.AddProjectCommand.ExecuteAsync(null);
 
-        public Task<bool> ExistsByRootPathAsync(
-            string rootPath,
-            Guid? excludedProjectId = null,
-            CancellationToken cancellationToken = default)
-        {
-            throw new NotSupportedException();
-        }
-    }
+        var projects = await repository.ListAsync(CancellationToken.None);
 
-    private sealed class UnusedProjectDirectoryService
-        : IProjectDirectoryService
-    {
-        public bool TryNormalizePath(
-            string path,
-            out string normalizedPath)
-        {
-            throw new NotSupportedException();
-        }
+        var addedProject = Assert.Single(projects);
 
-        public bool DirectoryExists(string normalizedPath)
-        {
-            throw new NotSupportedException();
-        }
+        var visibleProject = Assert.Single(viewModel.Projects);
+
+        Assert.Equal("New Project", addedProject.Name);
+        Assert.Equal(rootPath, addedProject.RootPath);
+        Assert.Equal("Project added.", viewModel.StatusMessage);
+        Assert.Equal(addedProject.Id, visibleProject.Id);
+        Assert.False(viewModel.IsBusy);
+
+        Assert.Empty(viewModel.ProjectName);
+        Assert.Empty(viewModel.ProjectRootPath);
+
+        Assert.False(viewModel.AddProjectCommand.CanExecute(null));
     }
 }
