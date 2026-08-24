@@ -1,23 +1,94 @@
-﻿<Window x:Class="DevContextManager.App.MainWindow"
+<Window x:Class="DevContextManager.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding WindowTitle}"
-        Width="800"
-        Height="450"
+        Width="900"
+        Height="560"
         WindowStartupLocation="CenterScreen">
-    <Grid Margin="32">
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-            <TextBlock Text="{Binding Heading}"
-                       FontSize="28"
-                       FontWeight="SemiBold"
-                       HorizontalAlignment="Center" />
 
-            <TextBlock Text="{Binding StatusMessage}"
-                       Margin="0,12,0,0"
-                       FontSize="14"
-                       Foreground="DimGray"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
+    <Grid Margin="32">
+        <Grid.RowDefinitions>
+            <!-- Header -->
+            <RowDefinition Height="Auto" />
+
+            <!-- Status -->
+            <RowDefinition Height="Auto" />
+
+            <!-- Main content -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <TextBlock Grid.Row="0"
+                   Text="{Binding Heading}"
+                   FontSize="28"
+                   FontWeight="SemiBold" />
+
+        <!-- Status message -->
+        <TextBlock Grid.Row="1"
+                   Text="{Binding StatusMessage}"
+                   Margin="0,8,0,24"
+                   Foreground="DimGray" />
+
+        <!-- Main content -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <!-- Project list -->
+                <ColumnDefinition Width="2*" />
+
+                <!-- Space between sections -->
+                <ColumnDefinition Width="32" />
+
+                <!-- Add-project form -->
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Existing projects -->
+            <GroupBox Grid.Column="0"
+                      Header="Projects">
+                <ListBox ItemsSource="{Binding Projects}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="8">
+                                <TextBlock Text="{Binding Name}"
+                                           FontWeight="SemiBold"
+                                           FontSize="16" />
+
+                                <TextBlock Text="{Binding RootPath}"
+                                           Margin="0,4,0,0"
+                                           Foreground="DimGray"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </GroupBox>
+
+            <!-- Add-project form -->
+            <GroupBox Grid.Column="2"
+                      Header="Add Project">
+                <StackPanel Margin="16">
+                    <TextBlock Text="Project name" />
+
+                    <TextBox Text="{Binding ProjectName,
+                                            Mode=TwoWay,
+                                            UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,6,0,16" />
+
+                    <TextBlock Text="Project root" />
+
+                    <TextBox Text="{Binding ProjectRootPath,
+                                            Mode=TwoWay,
+                                            UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,6,0,16" />
+
+                    <Button Content="Add Project"
+                            Command="{Binding AddProjectCommand}"
+                            HorizontalAlignment="Right"
+                            MinWidth="100"
+                            Padding="16,8" />
+                </StackPanel>
+            </GroupBox>
+        </Grid>
     </Grid>
 </Window>
