@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using DevContextManager.App.Services;
 using DevContextManager.Application.Projects;
 using DevContextManager.Domain.Projects;
 
@@ -14,9 +15,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly ProjectCatalogService _projectCatalogService;
     private readonly ILogger<MainWindowViewModel> _logger;
+    private readonly IProjectFolderPicker _projectFolderPicker;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BrowseForProjectFolderCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -32,13 +35,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public MainWindowViewModel(
         ProjectCatalogService projectCatalogService,
-        ILogger<MainWindowViewModel> logger)
+        ILogger<MainWindowViewModel> logger,
+        IProjectFolderPicker projectFolderPicker)
     {
         ArgumentNullException.ThrowIfNull(projectCatalogService);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(projectFolderPicker);
 
         _projectCatalogService = projectCatalogService;
         _logger = logger;
+        _projectFolderPicker = projectFolderPicker;
     }
 
     public string WindowTitle { get; } = "Dev Context Manager";
@@ -143,6 +149,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
         return !IsBusy &&
             !string.IsNullOrWhiteSpace(ProjectName) &&
             !string.IsNullOrWhiteSpace(ProjectRootPath);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanBrowseForProjectFolder))]
+    private void BrowseForProjectFolder()
+    {
+        string? selectedFolder = _projectFolderPicker.SelectFolder();
+
+        if (selectedFolder != null)
+        {
+            ProjectRootPath = selectedFolder;
+        }
+}
+
+    private bool CanBrowseForProjectFolder()
+    {
+        return !IsBusy;
     }
 
     [LoggerMessage(

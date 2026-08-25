@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 
 using DevContextManager.App.ViewModels;
+using DevContextManager.App.Services;
 using DevContextManager.Application.Projects;
 using DevContextManager.Infrastructure;
 using DevContextManager.Infrastructure.Persistence;
@@ -54,6 +55,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<ProjectCatalogService>();
 
         builder.Services.AddSingleton<MainWindowViewModel>();
+        builder.Services.AddSingleton<IProjectFolderPicker,
+            WindowsProjectFolderPicker>();
         builder.Services.AddSingleton<MainWindow>();
 
         _host = builder.Build();

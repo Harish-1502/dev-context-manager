@@ -77,11 +77,23 @@
 
                     <TextBlock Text="Project root" />
 
-                    <TextBox Text="{Binding ProjectRootPath,
-                                            Mode=TwoWay,
-                                            UpdateSourceTrigger=PropertyChanged}"
-                             Margin="0,6,0,16" />
+                    <Grid Margin="0,6,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
+                        <TextBox Grid.Column="0"
+                            Text="{Binding ProjectRootPath,
+                                Mode=TwoWay,
+                                UpdateSourceTrigger=PropertyChanged}" />
+
+                        <Button Grid.Column="1"
+                            Content="Browse..."
+                            Command="{Binding BrowseForProjectFolderCommand}"
+                            Margin="8,0,0,0"
+                            Padding="12,6" />
+                    </Grid>
                     <Button Content="Add Project"
                             Command="{Binding AddProjectCommand}"
                             HorizontalAlignment="Right"

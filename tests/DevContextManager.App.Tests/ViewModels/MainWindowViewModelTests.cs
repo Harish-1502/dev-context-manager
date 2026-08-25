@@ -1,5 +1,6 @@
 using DevContextManager.App.Tests.TestDoubles;
 using DevContextManager.App.ViewModels;
+using DevContextManager.App.Services;
 using DevContextManager.Application.Projects;
 using DevContextManager.Domain.Projects;
 
@@ -12,7 +13,8 @@ public sealed class MainWindowViewModelTests
 
     private static MainWindowViewModel CreateViewModel(
         IProjectRepository repository,
-        IProjectDirectoryService directoryService)
+        IProjectDirectoryService directoryService,
+        IProjectFolderPicker folderPicker)
     {
         var projectCatalogService = new ProjectCatalogService(
             repository,
@@ -21,7 +23,9 @@ public sealed class MainWindowViewModelTests
 
         var viewModel = new MainWindowViewModel(
             projectCatalogService,
-            NullLogger<MainWindowViewModel>.Instance);
+            NullLogger<MainWindowViewModel>.Instance,
+            folderPicker
+            );
 
         return viewModel;
     }
@@ -47,7 +51,9 @@ public sealed class MainWindowViewModelTests
 
         var directoryService = new StubProjectDirectoryService();
 
-        var viewModel = CreateViewModel(repository, directoryService);
+        var folderPicker = new StubProjectFolderPicker();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
 
         await viewModel.LoadProjectsAsync();
 
@@ -86,7 +92,9 @@ public sealed class MainWindowViewModelTests
 
         var directoryService = new StubProjectDirectoryService([rootPath]);
 
-        var viewModel = CreateViewModel(repository, directoryService);
+        var folderPicker = new StubProjectFolderPicker();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
 
         Assert.False(viewModel.AddProjectCommand.CanExecute(null));
 
@@ -114,4 +122,43 @@ public sealed class MainWindowViewModelTests
 
         Assert.False(viewModel.AddProjectCommand.CanExecute(null));
     }
+
+    [Fact]
+    public void BrowseForProjectFolderCommandSetsSelectedPath()
+    {
+        const string selectedFolder = @"C:\Projects\Selected";
+
+        var repository = new InMemoryProjectRepository();
+
+        var directoryService = new StubProjectDirectoryService();
+
+        var folderPicker = new StubProjectFolderPicker(selectedFolder);
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+
+        viewModel.BrowseForProjectFolderCommand.Execute(null);
+
+        Assert.Equal(selectedFolder, viewModel.ProjectRootPath);
+    }
+
+    [Fact]
+    public void BrowseForProjectFolderCommandPreservesPathWhenCancelled()
+    {
+        const string selectedFolder = @"C:\Projects\Existing";
+
+        var repository = new InMemoryProjectRepository();
+
+        var directoryService = new StubProjectDirectoryService();
+
+        var folderPicker = new StubProjectFolderPicker();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+
+        viewModel.ProjectRootPath = selectedFolder;
+
+        viewModel.BrowseForProjectFolderCommand.Execute(null);
+
+        Assert.Equal(selectedFolder, viewModel.ProjectRootPath);
+    }
+
 }
