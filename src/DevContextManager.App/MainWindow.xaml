@@ -46,7 +46,8 @@
             <!-- Existing projects -->
             <GroupBox Grid.Column="0"
                       Header="Projects">
-                <ListBox ItemsSource="{Binding Projects}">
+                <ListBox ItemsSource="{Binding Projects}"
+                         SelectedItem="{Binding SelectedProject, Mode=TwoWay}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="8">
@@ -94,11 +95,24 @@
                             Margin="8,0,0,0"
                             Padding="12,6" />
                     </Grid>
-                    <Button Content="Add Project"
-                            Command="{Binding AddProjectCommand}"
-                            HorizontalAlignment="Right"
-                            MinWidth="100"
-                            Padding="16,8" />
+                    <StackPanel Margin="0,8,0,0"
+                                HorizontalAlignment="Right"
+                                Orientation="Horizontal">
+                        <Button Content="New project"
+                                Command="{Binding NewProjectCommand}"
+                                MinWidth="100"
+                                Padding="16,8"
+                                Margin="0,0,8,0" />
+                        <Button Content="Add project"
+                                Command="{Binding AddProjectCommand}"
+                                MinWidth="100"
+                                Padding="16,8"
+                                Margin="0,0,8,0" />
+                        <Button Content="Save changes"
+                                Command="{Binding UpdateProjectCommand}"
+                                MinWidth="100"
+                                Padding="16,8" />
+                    </StackPanel>
                 </StackPanel>
             </GroupBox>
         </Grid>

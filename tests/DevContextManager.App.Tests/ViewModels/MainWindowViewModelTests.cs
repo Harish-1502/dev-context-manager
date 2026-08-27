@@ -161,4 +161,115 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(selectedFolder, viewModel.ProjectRootPath);
     }
 
+    [Fact]
+    public async Task SelectingProjectPopulatesProjectFields()
+    {
+        DateTimeOffset createdAt =
+            new(2026, 8, 18, 18, 30, 0, TimeSpan.Zero);
+
+        Project firstProject = Project.Create(
+            "First project",
+            @"C:\Projects\First",
+            createdAt);
+
+        var repository = new InMemoryProjectRepository([firstProject]);
+
+        var directoryService = new StubProjectDirectoryService();
+
+        var folderPicker = new StubProjectFolderPicker();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+
+        await viewModel.LoadProjectsAsync();
+
+        ProjectListItemViewModel visibleProject = Assert.Single(viewModel.Projects);
+
+        viewModel.SelectedProject = visibleProject;
+
+        Assert.False(viewModel.AddProjectCommand.CanExecute(null));
+        Assert.Equal(firstProject.Name, viewModel.ProjectName);
+        Assert.Equal(firstProject.RootPath, viewModel.ProjectRootPath);
+    }
+
+    [Fact]
+    public async Task NewProjectCommandClearsSelectionAndInputs()
+    {
+        DateTimeOffset createdAt =
+            new(2026, 8, 18, 18, 30, 0, TimeSpan.Zero);
+
+        Project firstProject = Project.Create(
+            "First project",
+            @"C:\Projects\First",
+            createdAt);
+
+        var repository = new InMemoryProjectRepository([firstProject]);
+
+        var directoryService = new StubProjectDirectoryService();
+
+        var folderPicker = new StubProjectFolderPicker();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+
+        await viewModel.LoadProjectsAsync();
+
+        ProjectListItemViewModel visibleProject = Assert.Single(viewModel.Projects);
+        viewModel.SelectedProject = visibleProject;
+
+        viewModel.NewProjectCommand.Execute(null);
+
+        Assert.Null(viewModel.SelectedProject);
+        Assert.Equal("",viewModel.ProjectName);
+        Assert.Equal("",viewModel.ProjectRootPath);
+
+        ProjectListItemViewModel remainingProject =
+        Assert.Single(viewModel.Projects);
+
+        Assert.Equal(firstProject.Id, remainingProject.Id);
+    }
+
+    [Fact]
+    public async Task UpdateProjectCommandUpdatesExistingProject()
+    {
+        DateTimeOffset createdAt =
+            new(2026, 8, 18, 18, 30, 0, TimeSpan.Zero);
+
+        Project firstProject = Project.Create(
+            "First project",
+            @"C:\Projects\First",
+            createdAt);
+
+        string updatedRootPath = @"C:\Projects\Updated_Root_path";
+
+        var repository = new InMemoryProjectRepository([firstProject]);
+
+        var directoryService = new StubProjectDirectoryService([updatedRootPath]);
+
+        var folderPicker = new StubProjectFolderPicker();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+
+        await viewModel.LoadProjectsAsync();
+
+        ProjectListItemViewModel visibleProject = Assert.Single(viewModel.Projects);
+        viewModel.SelectedProject = visibleProject;
+
+        viewModel.ProjectName = "Updated Project Name";
+        viewModel.ProjectRootPath = updatedRootPath;
+
+        await viewModel.UpdateProjectCommand.ExecuteAsync(null);
+        var projects = await repository.ListAsync(CancellationToken.None);
+
+        var savedProject = Assert.Single(projects);
+        var updatedVisibleProject = Assert.Single(viewModel.Projects);
+        Assert.Equal(firstProject.Id, savedProject.Id);
+        Assert.Equal("Updated Project Name", savedProject.Name);
+        Assert.Equal(@"C:\Projects\Updated_Root_path", savedProject.RootPath);
+        Assert.Equal(firstProject.Id, updatedVisibleProject.Id);
+        Assert.Equal("Updated Project Name", updatedVisibleProject.Name);
+        Assert.Equal(@"C:\Projects\Updated_Root_path", updatedVisibleProject.RootPath);
+        Assert.Equal("Project updated.", viewModel.StatusMessage);
+        Assert.Same(updatedVisibleProject, viewModel.SelectedProject);
+        Assert.False(viewModel.IsBusy);
+
+    }
 }

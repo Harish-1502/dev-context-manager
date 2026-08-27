@@ -20,18 +20,27 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
     [NotifyCanExecuteChangedFor(nameof(BrowseForProjectFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(NewProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateProjectCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateProjectCommand))]
     private string _projectName = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateProjectCommand))]
     private string _projectRootPath = string.Empty;
 
     [ObservableProperty]
     private string _statusMessage = "Ready.";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateProjectCommand))]
+    private ProjectListItemViewModel? _selectedProject;
 
     public MainWindowViewModel(
         ProjectCatalogService projectCatalogService,
@@ -148,7 +157,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         return !IsBusy &&
             !string.IsNullOrWhiteSpace(ProjectName) &&
-            !string.IsNullOrWhiteSpace(ProjectRootPath);
+            !string.IsNullOrWhiteSpace(ProjectRootPath) &&
+            SelectedProject is null;
     }
 
     [RelayCommand(CanExecute = nameof(CanBrowseForProjectFolder))]
@@ -167,6 +177,95 @@ public sealed partial class MainWindowViewModel : ObservableObject
         return !IsBusy;
     }
 
+    partial void OnSelectedProjectChanged(
+        ProjectListItemViewModel? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        ProjectName = value.Name;
+        ProjectRootPath = value.RootPath;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStartNewProject))]
+    private void NewProject()
+    {
+        SelectedProject = null;
+        ProjectName = "";
+        ProjectRootPath = "";
+    }
+
+    private bool CanStartNewProject()
+    {
+        return !IsBusy;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUpdateProject))]
+    private async Task UpdateProjectAsync()
+    {
+        ProjectListItemViewModel? projectToUpdate = SelectedProject;
+
+        if (IsBusy || projectToUpdate is null)
+            return;
+
+        IsBusy = true;
+        StatusMessage = "Updating project...";
+
+        try
+        {
+            ProjectCatalogResult<Project> result =
+                await _projectCatalogService.UpdateProjectAsync(
+                    projectToUpdate.Id,
+                    ProjectName,
+                    ProjectRootPath);
+
+            if (!result.IsSuccess || result.Value is null)
+            {
+                StatusMessage = result.ErrorMessage ??
+                    "The project could not be updated.";
+
+                return;
+            }
+
+            var updatedItem = ProjectListItemViewModel.FromProject(result.Value);
+            var selectedProjectIndex = Projects.IndexOf(projectToUpdate);
+
+            if (selectedProjectIndex < 0)
+            {
+                StatusMessage =
+                    "The project was updated, but the project list could not be refreshed.";
+
+                return;
+            }
+
+            Projects[selectedProjectIndex] = updatedItem;
+            SelectedProject = updatedItem;
+
+            StatusMessage = "Project updated.";
+        }
+        catch (Exception exception)
+        {
+            LogProjectUpdateFailed(_logger, exception);
+
+            StatusMessage =
+                "The project could not be added. Check the logs.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanUpdateProject()
+    {
+        return !IsBusy &&
+            SelectedProject is not null &&
+            !string.IsNullOrWhiteSpace(ProjectName) &&
+            !string.IsNullOrWhiteSpace(ProjectRootPath);
+    }
+
     [LoggerMessage(
         EventId = 200,
         Level = LogLevel.Error,
@@ -182,4 +281,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private static partial void LogProjectAddFailed(
         ILogger<MainWindowViewModel> logger,
         Exception exception);
+
+    [LoggerMessage(
+    EventId = 202,
+    Level = LogLevel.Error,
+    Message = "Failed to update project.")]
+    private static partial void LogProjectUpdateFailed(
+    ILogger logger,
+    Exception exception);
 }
