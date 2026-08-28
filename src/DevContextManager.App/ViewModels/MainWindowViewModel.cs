@@ -17,11 +17,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly ILogger<MainWindowViewModel> _logger;
     private readonly IProjectFolderPicker _projectFolderPicker;
 
+    private readonly IProjectRemovalConfirmation _projectRemovalConfirmation;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
     [NotifyCanExecuteChangedFor(nameof(BrowseForProjectFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(NewProjectCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveProjectCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -40,20 +43,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveProjectCommand))]
     private ProjectListItemViewModel? _selectedProject;
 
     public MainWindowViewModel(
         ProjectCatalogService projectCatalogService,
         ILogger<MainWindowViewModel> logger,
-        IProjectFolderPicker projectFolderPicker)
+        IProjectFolderPicker projectFolderPicker,
+        IProjectRemovalConfirmation projectRemovalConfirmation)
     {
         ArgumentNullException.ThrowIfNull(projectCatalogService);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(projectFolderPicker);
+        ArgumentNullException.ThrowIfNull(projectRemovalConfirmation);
 
         _projectCatalogService = projectCatalogService;
         _logger = logger;
         _projectFolderPicker = projectFolderPicker;
+        _projectRemovalConfirmation = projectRemovalConfirmation;
     }
 
     public string WindowTitle { get; } = "Dev Context Manager";
@@ -261,9 +268,64 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private bool CanUpdateProject()
     {
         return !IsBusy &&
-            SelectedProject is not null &&
-            !string.IsNullOrWhiteSpace(ProjectName) &&
-            !string.IsNullOrWhiteSpace(ProjectRootPath);
+                SelectedProject is not null &&
+                !string.IsNullOrWhiteSpace(ProjectName) &&
+                !string.IsNullOrWhiteSpace(ProjectRootPath);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveProject))]
+    private async Task RemoveProjectAsync()
+    {
+        ProjectListItemViewModel? projectToRemove = SelectedProject;
+
+        if (IsBusy || projectToRemove is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+
+
+        try
+        {
+            if (!_projectRemovalConfirmation.ConfirmRemoval(
+                    projectToRemove.Name))
+            {
+                return;
+            }
+            StatusMessage = "Removing project....";
+            var result =
+                await _projectCatalogService.RemoveProjectAsync(
+                    projectToRemove.Id);
+
+            if (!result.IsSuccess || result.Value == false)
+            {
+                StatusMessage = result.ErrorMessage ??
+                    "The project could not be removed.";
+
+                return;
+            }
+
+            Projects.Remove(projectToRemove);
+            ProjectName = "";
+            ProjectRootPath = "";
+            SelectedProject = null;
+            StatusMessage = "Project removed.";
+        }
+        catch (Exception exception)
+        {
+            LogProjectRemoveFailed(_logger, exception);
+
+            StatusMessage =
+                "The project could not be removed. Check the logs.";
+        }
+        finally { IsBusy = false; }
+    }
+
+    private bool CanRemoveProject()
+    {
+        return !IsBusy &&
+                SelectedProject is not null;
     }
 
     [LoggerMessage(
@@ -287,6 +349,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     Level = LogLevel.Error,
     Message = "Failed to update project.")]
     private static partial void LogProjectUpdateFailed(
+    ILogger logger,
+    Exception exception);
+
+    [LoggerMessage(
+    EventId = 203,
+    Level = LogLevel.Error,
+    Message = "Failed to remove project.")]
+    private static partial void LogProjectRemoveFailed(
     ILogger logger,
     Exception exception);
 }

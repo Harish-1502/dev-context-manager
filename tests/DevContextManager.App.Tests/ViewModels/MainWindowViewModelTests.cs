@@ -14,7 +14,8 @@ public sealed class MainWindowViewModelTests
     private static MainWindowViewModel CreateViewModel(
         IProjectRepository repository,
         IProjectDirectoryService directoryService,
-        IProjectFolderPicker folderPicker)
+        IProjectFolderPicker folderPicker,
+        IProjectRemovalConfirmation projectRemoval)
     {
         var projectCatalogService = new ProjectCatalogService(
             repository,
@@ -24,7 +25,8 @@ public sealed class MainWindowViewModelTests
         var viewModel = new MainWindowViewModel(
             projectCatalogService,
             NullLogger<MainWindowViewModel>.Instance,
-            folderPicker
+            folderPicker,
+            projectRemoval
             );
 
         return viewModel;
@@ -53,7 +55,9 @@ public sealed class MainWindowViewModelTests
 
         var folderPicker = new StubProjectFolderPicker();
 
-        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+        var projectRemoval = new StubProjectRemovalConfirmation();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
 
         await viewModel.LoadProjectsAsync();
 
@@ -94,7 +98,9 @@ public sealed class MainWindowViewModelTests
 
         var folderPicker = new StubProjectFolderPicker();
 
-        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+        var projectRemoval = new StubProjectRemovalConfirmation();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
 
         Assert.False(viewModel.AddProjectCommand.CanExecute(null));
 
@@ -134,7 +140,9 @@ public sealed class MainWindowViewModelTests
 
         var folderPicker = new StubProjectFolderPicker(selectedFolder);
 
-        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+        var projectRemoval = new StubProjectRemovalConfirmation();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
 
         viewModel.BrowseForProjectFolderCommand.Execute(null);
 
@@ -152,7 +160,9 @@ public sealed class MainWindowViewModelTests
 
         var folderPicker = new StubProjectFolderPicker();
 
-        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+        var projectRemoval = new StubProjectRemovalConfirmation();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
 
         viewModel.ProjectRootPath = selectedFolder;
 
@@ -178,7 +188,9 @@ public sealed class MainWindowViewModelTests
 
         var folderPicker = new StubProjectFolderPicker();
 
-        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+        var projectRemoval = new StubProjectRemovalConfirmation();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
 
         await viewModel.LoadProjectsAsync();
 
@@ -208,7 +220,9 @@ public sealed class MainWindowViewModelTests
 
         var folderPicker = new StubProjectFolderPicker();
 
-        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+        var projectRemoval = new StubProjectRemovalConfirmation();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
 
         await viewModel.LoadProjectsAsync();
 
@@ -246,7 +260,9 @@ public sealed class MainWindowViewModelTests
 
         var folderPicker = new StubProjectFolderPicker();
 
-        var viewModel = CreateViewModel(repository, directoryService, folderPicker);
+        var projectRemoval = new StubProjectRemovalConfirmation();
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
 
         await viewModel.LoadProjectsAsync();
 
@@ -271,5 +287,131 @@ public sealed class MainWindowViewModelTests
         Assert.Same(updatedVisibleProject, viewModel.SelectedProject);
         Assert.False(viewModel.IsBusy);
 
+    }
+
+    [Fact]
+    public async Task RemoveProjectCommandRemovesOnlySelectedProject()
+    {
+        DateTimeOffset createdAt =
+            new(2026, 8, 18, 18, 30, 0, TimeSpan.Zero);
+
+        Project firstProject = Project.Create(
+            "First project",
+            @"C:\Projects\First",
+            createdAt);
+
+        Project secondProject = Project.Create(
+            "Second project",
+            @"C:\Projects\Second",
+            createdAt.AddMinutes(5));
+
+        var repository = new InMemoryProjectRepository(
+            [firstProject, secondProject]);
+
+        var directoryService = new StubProjectDirectoryService();
+
+        var folderPicker = new StubProjectFolderPicker();
+
+        var projectRemoval = new StubProjectRemovalConfirmation(shouldConfirm: true);
+
+        var viewModel = CreateViewModel(repository, directoryService, folderPicker, projectRemoval);
+
+        await viewModel.LoadProjectsAsync();
+
+        viewModel.SelectedProject = Assert.Single(
+            viewModel.Projects,
+            project => project.Id == firstProject.Id);
+
+        await viewModel.RemoveProjectCommand.ExecuteAsync(null);
+        var projects = await repository.ListAsync(CancellationToken.None);
+
+        Assert.Single(projects);
+        Assert.Single(viewModel.Projects);
+        Assert.Equal(firstProject.Name, projectRemoval.RequestedProjectName);
+        Assert.Equal("Project removed.", viewModel.StatusMessage);
+        Assert.Equal(secondProject.Id, viewModel.Projects[0].Id);
+        Assert.Equal(secondProject.Id, projects[0].Id);
+        Assert.Null(viewModel.SelectedProject);
+        Assert.Equal("", viewModel.ProjectName);
+        Assert.Equal("", viewModel.ProjectRootPath);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task RemoveProjectCommandKeepsProjectsWhenDeclined()
+    {
+        // Arrange:
+        DateTimeOffset createdAt =
+            new(2026, 8, 18, 18, 30, 0, TimeSpan.Zero);
+
+        Project firstProject = Project.Create(
+            "First project",
+            @"C:\Projects\First",
+            createdAt);
+
+        Project secondProject = Project.Create(
+            "Second project",
+            @"C:\Projects\Second",
+            createdAt.AddMinutes(5));
+
+        var repository = new InMemoryProjectRepository(
+            [firstProject, secondProject]);
+
+        var directoryService = new StubProjectDirectoryService();
+        var folderPicker = new StubProjectFolderPicker();
+
+        var projectRemoval =
+            new StubProjectRemovalConfirmation(shouldConfirm: false);
+
+        var viewModel = CreateViewModel(
+            repository,
+            directoryService,
+            folderPicker,
+            projectRemoval);
+
+        await viewModel.LoadProjectsAsync();
+
+        var originalSelection = Assert.Single(
+            viewModel.Projects,
+            project => project.Id == firstProject.Id);
+
+        viewModel.SelectedProject = originalSelection;
+        viewModel.ProjectName = "Unsaved project name";
+        viewModel.ProjectRootPath = @"C:\Projects\Unsaved";
+
+        string originalName = viewModel.ProjectName;
+        string originalRootPath = viewModel.ProjectRootPath;
+        string originalStatusMessage = viewModel.StatusMessage;
+
+        // Act:
+        await viewModel.RemoveProjectCommand.ExecuteAsync(null);
+
+        var projects = await repository.ListAsync(CancellationToken.None);
+
+        // Assert: both projects remain in the repository.
+        Assert.Equal(2, projects.Count);
+        Assert.Contains(projects, project => project.Id == firstProject.Id);
+        Assert.Contains(projects, project => project.Id == secondProject.Id);
+
+        // Both projects remain in the UI.
+        Assert.Equal(2, viewModel.Projects.Count);
+        Assert.Contains(
+            viewModel.Projects,
+            project => project.Id == firstProject.Id);
+        Assert.Contains(
+            viewModel.Projects,
+            project => project.Id == secondProject.Id);
+
+        // Confirmation was requested for the correct project.
+        Assert.Equal(
+            firstProject.Name,
+            projectRemoval.RequestedProjectName);
+
+        // Selection, inputs, and status remain unchanged.
+        Assert.Same(originalSelection, viewModel.SelectedProject);
+        Assert.Equal(originalName, viewModel.ProjectName);
+        Assert.Equal(originalRootPath, viewModel.ProjectRootPath);
+        Assert.Equal(originalStatusMessage, viewModel.StatusMessage);
+        Assert.False(viewModel.IsBusy);
     }
 }

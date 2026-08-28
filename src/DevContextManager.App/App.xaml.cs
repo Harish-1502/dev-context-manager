@@ -57,6 +57,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<MainWindowViewModel>();
         builder.Services.AddSingleton<IProjectFolderPicker,
             WindowsProjectFolderPicker>();
+        builder.Services.AddSingleton<IProjectRemovalConfirmation,
+            WindowsProjectRemovalConfirmation>();
         builder.Services.AddSingleton<MainWindow>();
 
         _host = builder.Build();

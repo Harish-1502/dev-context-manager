@@ -95,24 +95,40 @@
                             Margin="8,0,0,0"
                             Padding="12,6" />
                     </Grid>
-                    <StackPanel Margin="0,8,0,0"
-                                HorizontalAlignment="Right"
-                                Orientation="Horizontal">
-                        <Button Content="New project"
-                                Command="{Binding NewProjectCommand}"
-                                MinWidth="100"
-                                Padding="16,8"
-                                Margin="0,0,8,0" />
-                        <Button Content="Add project"
-                                Command="{Binding AddProjectCommand}"
-                                MinWidth="100"
-                                Padding="16,8"
-                                Margin="0,0,8,0" />
-                        <Button Content="Save changes"
-                                Command="{Binding UpdateProjectCommand}"
-                                MinWidth="100"
-                                Padding="16,8" />
-                    </StackPanel>
+                    <WrapPanel
+                                Margin="0,8,0,0">
+                        <Button Command="{Binding NewProjectCommand}"
+                                Padding="8"
+                                Margin="4">
+                            <TextBlock Text="New project"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center" />
+                        </Button>
+
+                        <Button Command="{Binding AddProjectCommand}"
+                                Padding="8"
+                                Margin="4">
+                            <TextBlock Text="Add project"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center" />
+                        </Button>
+
+                        <Button Command="{Binding UpdateProjectCommand}"
+                                Padding="8"
+                                Margin="4">
+                            <TextBlock Text="Save changes"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center" />
+                        </Button>
+
+                        <Button Command="{Binding RemoveProjectCommand}"
+                                Padding="8"
+                                Margin="4">
+                            <TextBlock Text="Remove project"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center" />
+                        </Button>
+                    </WrapPanel>
                 </StackPanel>
             </GroupBox>
         </Grid>
